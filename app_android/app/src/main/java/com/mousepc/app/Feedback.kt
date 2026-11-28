@@ -3,7 +3,10 @@ package com.mousepc.app
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.SoundPool
-import android.view.HapticFeedbackConstants
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.view.View
 import java.io.File
 import java.nio.ByteBuffer
@@ -34,24 +37,49 @@ class Feedback(context: Context, private val s: AppSettings) {
     private val pressId = load(context, "press", freq = 1500.0, durS = 0.040, decayS = 0.0060, noise = 0.30)
     private val releaseId = load(context, "release", freq = 3000.0, durS = 0.025, decayS = 0.0035, noise = 0.25)
 
+    // Vibración con el motor directamente: la "respuesta táctil" del sistema muchos teléfonos la
+    // ignoran o es casi imperceptible, y el usuario necesita sentir que tocó un botón.
+    private val vibrator: Vibrator? = try {
+        if (Build.VERSION.SDK_INT >= 31) {
+            (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        }
+    } catch (_: Exception) {
+        null
+    }
+
     fun tap(view: View) {
         play(tapId, 1f)
-        haptic(view, HapticFeedbackConstants.KEYBOARD_TAP)
+        vibrate(CLICK)
     }
 
     fun press(view: View) {
         play(pressId, 1f)
-        haptic(view, HapticFeedbackConstants.VIRTUAL_KEY)
+        vibrate(CLICK)
     }
 
     fun release(view: View) {
         play(releaseId, 0.6f)
-        haptic(view, HapticFeedbackConstants.KEYBOARD_TAP)
+        vibrate(TICK)
     }
 
     fun longPress(view: View) {
         play(pressId, 1f)
-        haptic(view, HapticFeedbackConstants.LONG_PRESS)
+        vibrate(HEAVY)
+    }
+
+    /** Pulsación firme: confirmar (OK). */
+    fun select(view: View) {
+        play(pressId, 1f)
+        vibrate(HEAVY)
+    }
+
+    /** Pasito suave: cada movimiento repetido del joystick. */
+    fun tick(view: View) {
+        play(releaseId, 0.5f)
+        vibrate(TICK)
     }
 
     private fun play(id: Int, gain: Float) {
@@ -60,8 +88,35 @@ class Feedback(context: Context, private val s: AppSettings) {
         pool.play(id, v, v, 1, 0, 1f)
     }
 
-    private fun haptic(view: View, type: Int) {
-        if (s.haptics) view.performHapticFeedback(type)
+    private fun vibrate(kind: Int) {
+        if (!s.haptics) return
+        val v = vibrator ?: return
+        try {
+            if (!v.hasVibrator()) return
+            val effect = if (Build.VERSION.SDK_INT >= 29) {
+                VibrationEffect.createPredefined(
+                    when (kind) {
+                        TICK -> VibrationEffect.EFFECT_TICK
+                        HEAVY -> VibrationEffect.EFFECT_HEAVY_CLICK
+                        else -> VibrationEffect.EFFECT_CLICK
+                    },
+                )
+            } else {
+                when (kind) {
+                    TICK -> VibrationEffect.createOneShot(10, 70)
+                    HEAVY -> VibrationEffect.createOneShot(35, 255)
+                    else -> VibrationEffect.createOneShot(18, 160)
+                }
+            }
+            v.vibrate(effect)
+        } catch (_: Exception) {
+        }
+    }
+
+    private companion object {
+        const val TICK = 0
+        const val CLICK = 1
+        const val HEAVY = 2
     }
 
     private fun load(context: Context, name: String, freq: Double, durS: Double, decayS: Double, noise: Double): Int =

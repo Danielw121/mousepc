@@ -29,6 +29,7 @@ class AppSettings(context: Context) {
     var audioDevice by stringPref("audioDevice", "")     // salida de audio elegida ("" = la predeterminada)
     var showMedia by boolPref("showMedia", true)         // controles de música/video cuando algo suena
 
+    var target by stringPref("target", "pc")              // "pc" | "tv": qué se controla
     var lastHost by stringPref("lastHost", "")
     var port by intPref("port", 5005)
     var pin by stringPref("pin", "")

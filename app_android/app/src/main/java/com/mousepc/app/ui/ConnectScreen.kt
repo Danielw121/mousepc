@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -31,6 +32,9 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -49,17 +53,20 @@ import androidx.compose.ui.unit.dp
 import com.mousepc.app.AppSettings
 import com.mousepc.app.ConnState
 import com.mousepc.app.PcConnection
+import com.mousepc.app.tv.AndroidTvRemote
+import com.mousepc.app.tv.TvDiscovery
+import com.mousepc.app.tv.TvState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ConnectScreen(conn: PcConnection, settings: AppSettings) {
+fun ConnectScreen(conn: PcConnection, settings: AppSettings, tv: AndroidTvRemote, tvDiscovery: TvDiscovery) {
     var host by remember { mutableStateOf(settings.lastHost) }
     var pin by remember { mutableStateOf(settings.pin) }
     var port by remember { mutableStateOf(settings.port.toString()) }
     val focus = LocalFocusManager.current
 
-    LaunchedEffect(Unit) {
-        if (conn.state == ConnState.DISCONNECTED) conn.discover(settings.port)
+    LaunchedEffect(settings.target) {
+        if (settings.target == "pc" && conn.state == ConnState.DISCONNECTED) conn.discover(settings.port)
     }
 
     fun doConnect() {
@@ -80,6 +87,8 @@ fun ConnectScreen(conn: PcConnection, settings: AppSettings) {
     }
     val connecting = conn.state == ConnState.CONNECTING
 
+    if (tv.state == TvState.WAITING_CODE || tv.state == TvState.CHECKING_CODE) PairingDialog(tv)
+
     Scaffold(topBar = { TopAppBar(title = { Text("MousePC") }) }) { pad ->
         Column(
             Modifier
@@ -90,6 +99,23 @@ fun ConnectScreen(conn: PcConnection, settings: AppSettings) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // ¿Qué quieres controlar? Computadora o televisor.
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                listOf("pc" to "Computadora", "tv" to "Televisor").forEachIndexed { i, (id, label) ->
+                    SegmentedButton(
+                        selected = settings.target == id,
+                        onClick = { settings.target = id },
+                        shape = SegmentedButtonDefaults.itemShape(i, 2),
+                        icon = {
+                            Icon(if (id == "pc") Icons.Default.Computer else Icons.Default.Tv, null, Modifier.size(18.dp))
+                        },
+                    ) { Text(label) }
+                }
+            }
+            if (settings.target == "tv") {
+                TvConnectPane(tv, tvDiscovery)
+                return@Column
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("PCs en tu red", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 if (conn.discovering) {

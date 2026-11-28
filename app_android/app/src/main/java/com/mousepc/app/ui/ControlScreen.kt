@@ -118,6 +118,7 @@ import com.mousepc.app.Feedback
 import com.mousepc.app.MediaInfo
 import com.mousepc.app.MousePcApp
 import com.mousepc.app.PcConnection
+import com.mousepc.app.SavedDevice
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -160,11 +161,12 @@ fun ControlScreen(conn: PcConnection, s: AppSettings) {
         topBar = {
             TopAppBar(
                 title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Circle, null, Modifier.size(12.dp), tint = dotColor)
-                        Spacer(Modifier.width(8.dp))
-                        Text(status, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+                    val st = s
+                    DeviceSwitcher(
+                        status,
+                        connected = conn.state == ConnState.CONNECTED,
+                        current = SavedDevice("pc", st.lastHost, conn.serverName, st.port, st.pin),
+                    )
                 },
                 actions = {
                     IconButton(onClick = { s.showVolume = !s.showVolume }) {

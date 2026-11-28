@@ -1,7 +1,8 @@
 # MousePC
 
-Controla el mouse y el teclado de tu PC con Windows desde un teléfono Android, por WiFi:
-como un **touchpad**, como un **air mouse con el giroscopio** o escribiendo con el teclado del teléfono.
+Controla el mouse y el teclado de tu PC con Windows (y tu Android TV / Google TV) desde un teléfono Android, por WiFi:
+como un **touchpad**, como un **air mouse con el giroscopio** o escribiendo con el teclado del teléfono,
+y como **control remoto con joystick** para tu televisor.
 
 **Descargas y guía:** https://danielw121.github.io/mousepc/
 
@@ -35,6 +36,24 @@ y Windows no deja controlarla: MousePC avisa en el PC y en el teléfono. Usa *cl
 Además: barra de **volumen del PC** que deja elegir la **salida de audio** si hay varias (y los botones de volumen del teléfono lo controlan),
 **controles de música y video** cuando algo suena en el PC (pausar, ±10 segundos, anterior y siguiente), **sonido y vibración** al hacer clic,
 y un **icono que sigue al dedo** (círculo, patita de gato, átomo, puntero grande o estrella) que se elige en Ajustes.
+
+## Control remoto de TV (Android TV / Google TV)
+
+En la app elige **Televisor**. La TV aparece sola si está en la misma WiFi (o escribe su IP); la primera vez muestra
+un código de 6 caracteres para emparejar. No necesita el programa del PC.
+
+- **Joystick** en el centro: arrastra la perilla para moverte por la interfaz (más lejos = más rápido) y tócala para **OK**.
+- Encendido, entrada HDMI, ajustes de la TV, **Atrás / Inicio / Silencio**, volumen, canal y reproducción.
+- **Apps** en dos filas: YouTube, Netflix, Prime Video, Disney+, Max y Spotify.
+- **Teclado**: lo que escribes en el teléfono aparece en la búsqueda de la TV.
+- Vibración al tocar cada botón (firme en OK) y los botones de volumen del teléfono controlan la TV.
+
+Funciona con Sony, TCL, Hisense, Philips, Xiaomi, Chromecast con Google TV y otras TVs con Android TV / Google TV.
+
+## Varios PCs y televisores
+
+La app recuerda cada PC y TV a los que te conectas. **Toca el nombre en la barra superior** para cambiar de uno a otro
+(por ejemplo del PC a la TV) sin volver a escribir IP ni PIN, quitar uno de la lista o conectar uno nuevo.
 
 ## Estructura
 
