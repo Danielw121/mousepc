@@ -25,6 +25,20 @@ enum class ConnState { DISCONNECTED, CONNECTING, CONNECTED, SERVER_OFF, BAD_PIN,
 
 data class FoundPc(val ip: String, val name: String, val enabled: Boolean)
 
+/** Salida de audio del PC (altavoces, audífonos, monitor…). */
+data class AudioOut(val id: String, val name: String, val volume: Int, val muted: Boolean, val isDefault: Boolean)
+
+/** Lo que se está reproduciendo en el PC (música o video). */
+data class MediaInfo(
+    val title: String,
+    val artist: String,
+    val app: String,
+    val playing: Boolean,
+    val canSeek: Boolean,
+    val canNext: Boolean,
+    val canPrev: Boolean,
+)
+
 /**
  * Cliente UDP del servidor MousePC. Todo el tráfico de red va en hilos propios;
  * el estado que ve la UI se cambia siempre en el hilo principal.
@@ -57,6 +71,12 @@ class PcConnection(private val deviceName: String) {
         private set
     private val clearWarning = Runnable { warning = null }
 
+    /** Salidas de audio del PC; vacía si el PC tiene una versión sin esta función. */
+    var audioOuts by mutableStateOf<List<AudioOut>>(emptyList())
+        private set
+    var media by mutableStateOf<MediaInfo?>(null)
+        private set
+
     // ---------------------------------------------------------------- red
     @Synchronized
     private fun sock(): DatagramSocket {
@@ -68,7 +88,7 @@ class PcConnection(private val deviceName: String) {
     }
 
     private fun receiveLoop(s: DatagramSocket) {
-        val buf = ByteArray(4096)
+        val buf = ByteArray(16384)
         while (!s.isClosed) {
             val p = DatagramPacket(buf, buf.size)
             try {
@@ -183,6 +203,8 @@ class PcConnection(private val deviceName: String) {
         if (host != null) send(msg("bye"))
         stopTimers()
         host = null
+        audioOuts = emptyList()
+        media = null
         changeState(ConnState.DISCONNECTED)
     }
 
@@ -229,6 +251,25 @@ class PcConnection(private val deviceName: String) {
             "blocked" -> {
                 stopTimers(); changeState(ConnState.BLOCKED)
             }
+            "st" -> {
+                val list = mutableListOf<AudioOut>()
+                m.optJSONArray("dev")?.let { a ->
+                    for (i in 0 until a.length()) {
+                        val d = a.optJSONObject(i) ?: continue
+                        list += AudioOut(
+                            d.optString("id"), d.optString("n"), d.optInt("v"),
+                            d.optBoolean("m"), d.optBoolean("d"),
+                        )
+                    }
+                }
+                audioOuts = list
+                media = m.optJSONObject("med")?.let { x ->
+                    MediaInfo(
+                        x.optString("ti"), x.optString("ar"), x.optString("app"), x.optBoolean("p"),
+                        x.optBoolean("sk"), x.optBoolean("nx"), x.optBoolean("pv"),
+                    )
+                }
+            }
             "warn" -> if (m.optString("k") == "admin") {
                 val app = m.optString("app").ifBlank { "Esa ventana" }
                 warning = "$app es de administrador y Windows no deja controlarla. " +
@@ -267,6 +308,45 @@ class PcConnection(private val deviceName: String) {
 
     fun key(k: String) {
         if (canSend) send(msg("key").put("k", k))
+    }
+
+    /** Volumen de una salida concreta ([deviceId] vacío = la predeterminada). action: up/down/mute. */
+    fun volume(deviceId: String, action: String) {
+        if (!canSend) return
+        send(msg("vol").put("d", deviceId).put("a", action))
+        // Respuesta inmediata en pantalla; el PC confirma el valor real enseguida.
+        audioOuts = audioOuts.map {
+            if (it.id != deviceId) it
+            else when (action) {
+                "up" -> it.copy(volume = (it.volume + 2).coerceAtMost(100), muted = false)
+                "down" -> it.copy(volume = (it.volume - 2).coerceAtLeast(0))
+                "mute" -> it.copy(muted = !it.muted)
+                else -> it
+            }
+        }
+    }
+
+    /** Sube/baja/silencia la salida elegida; con un PC antiguo usa las teclas de volumen de Windows. */
+    fun volumeStep(preferredId: String, action: String) {
+        val outs = audioOuts
+        if (outs.isEmpty()) {
+            key(when (action) { "up" -> "volup"; "down" -> "voldown"; else -> "mute" })
+            return
+        }
+        volume(selectedOut(preferredId)!!.id, action)
+    }
+
+    /** La salida elegida en Ajustes, o la predeterminada de Windows si ya no está. */
+    fun selectedOut(preferredId: String): AudioOut? {
+        val outs = audioOuts
+        return outs.firstOrNull { it.id == preferredId } ?: outs.firstOrNull { it.isDefault } ?: outs.firstOrNull()
+    }
+
+    /** play (pausa/continúa), next, prev, fwd (+10 s), back (-10 s). */
+    fun mediaControl(action: String) {
+        if (!canSend) return
+        send(msg("media").put("a", action))
+        if (action == "play") media = media?.let { it.copy(playing = !it.playing) }
     }
 
     private fun r(v: Float): Double = (v * 100).roundToInt() / 100.0

@@ -43,7 +43,7 @@ class MainActivity : ComponentActivity() {
         val isVolume = code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN
         if (isVolume && app.settings.hwVolumeKeys && app.connection.state == ConnState.CONNECTED) {
             if (event.action == KeyEvent.ACTION_DOWN) {
-                app.connection.key(if (code == KeyEvent.KEYCODE_VOLUME_UP) "volup" else "voldown")
+                app.connection.volumeStep(app.settings.audioDevice, if (code == KeyEvent.KEYCODE_VOLUME_UP) "up" else "down")
             }
             return true
         }

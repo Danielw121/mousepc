@@ -51,7 +51,7 @@ Invoke-Py -m pip install --quiet --disable-pip-version-check --no-compile `
 Get-ChildItem $rt -Recurse -Directory -Filter __pycache__ | Remove-Item -Recurse -Force
 
 # 4. Programa
-foreach ($f in 'mousepc_server.py', 'instalador.py', 'mousepc.ico') { Copy-Item (Join-Path $PSScriptRoot $f) (Join-Path $pkg 'app') }
+foreach ($f in 'mousepc_server.py', 'media_audio.py', 'instalador.py', 'mousepc.ico') { Copy-Item (Join-Path $PSScriptRoot $f) (Join-Path $pkg 'app') }
 Set-Content (Join-Path $pkg 'app\VERSION') $Version -NoNewline
 
 $check = 'if not exist "%~dp0runtime\pythonw.exe" (echo Primero extrae el ZIP: clic derecho - Extraer todo. & pause & exit /b 1)'

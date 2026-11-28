@@ -15,6 +15,7 @@ class AppSettings(context: Context) {
     var touchAccel by floatPref("touchAccel", 1f)     // cuánto acelera al mover rápido
     var scrollSens by floatPref("scrollSens", 1f)
     var naturalScroll by boolPref("naturalScroll", true) // como en el teléfono
+    var gyroEnabled by boolPref("gyroEnabled", false)    // el modo giroscopio se activa en Ajustes
     var gyroSens by floatPref("gyroSens", 1f)
     var gyroInvertY by boolPref("gyroInvertY", false)    // invertir arriba/abajo del giroscopio
     var mode by stringPref("mode", "touch")              // "touch" | "gyro"
@@ -25,6 +26,8 @@ class AppSettings(context: Context) {
     var haptics by boolPref("haptics", true)
     var showVolume by boolPref("showVolume", true)       // barra de volumen del PC en pantalla
     var hwVolumeKeys by boolPref("hwVolumeKeys", true)   // botones de volumen del teléfono -> volumen del PC
+    var audioDevice by stringPref("audioDevice", "")     // salida de audio elegida ("" = la predeterminada)
+    var showMedia by boolPref("showMedia", true)         // controles de música/video cuando algo suena
 
     var lastHost by stringPref("lastHost", "")
     var port by intPref("port", 5005)

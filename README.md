@@ -30,9 +30,10 @@ y Windows no deja controlarla: MousePC avisa en el PC y en el teléfono. Usa *cl
 | Tocar con 1 / 2 / 3 dedos | Clic izquierdo / derecho / central |
 | Deslizar 2 dedos | Scroll |
 | Tocar, volver a tocar y deslizar | Arrastrar |
-| Modo giroscopio | Mantén apretado y apunta moviendo el teléfono; toque corto = clic |
+| Modo giroscopio (se activa en Ajustes) | Mantén apretado y apunta moviendo el teléfono; toque corto = clic |
 
-Además: barra de **volumen del PC** (y los botones de volumen del teléfono lo controlan), **sonido y vibración** al hacer clic,
+Además: barra de **volumen del PC** que deja elegir la **salida de audio** si hay varias (y los botones de volumen del teléfono lo controlan),
+**controles de música y video** cuando algo suena en el PC (pausar, ±10 segundos, anterior y siguiente), **sonido y vibración** al hacer clic,
 y un **icono que sigue al dedo** (círculo, patita de gato, átomo, puntero grande o estrella) que se elige en Ajustes.
 
 ## Estructura

@@ -45,7 +45,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Circle
+import androidx.compose.material.icons.filled.Forward10
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.KeyboardHide
 import androidx.compose.material.icons.filled.LinkOff
@@ -54,6 +63,8 @@ import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -98,11 +109,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mousepc.app.AppSettings
 import com.mousepc.app.ConnState
 import com.mousepc.app.Feedback
+import com.mousepc.app.MediaInfo
 import com.mousepc.app.MousePcApp
 import com.mousepc.app.PcConnection
 import kotlinx.coroutines.coroutineScope
@@ -200,10 +213,12 @@ fun ControlScreen(conn: PcConnection, s: AppSettings) {
                 }
             }
 
-            ModeToggle(s.mode, fb, view) { s.mode = it }
+            // El giroscopio está apagado hasta que se active en Ajustes.
+            val gyroMode = s.gyroEnabled && s.mode == "gyro"
+            if (s.gyroEnabled) ModeToggle(s.mode, fb, view) { s.mode = it }
 
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (s.mode == "gyro") GyroPad(conn, s) else Touchpad(conn, s)
+                if (gyroMode) GyroPad(conn, s) else Touchpad(conn, s)
             }
 
             Row(Modifier.fillMaxWidth().height(76.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -212,12 +227,23 @@ fun ControlScreen(conn: PcConnection, s: AppSettings) {
                 HoldButton("Derecho", "r", conn, fb, Modifier.weight(3f))
             }
 
+            // Música o video sonando en el PC: aparece sola y se va cuando no hay nada.
+            var lastMedia by remember { mutableStateOf<MediaInfo?>(null) }
+            conn.media?.let { lastMedia = it }
+            AnimatedVisibility(
+                visible = s.showMedia && conn.media != null,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
+                lastMedia?.let { MediaBar(it, conn, fb) }
+            }
+
             AnimatedVisibility(
                 visible = s.showVolume,
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically(),
             ) {
-                VolumeBar(conn, fb)
+                VolumeBar(conn, s, fb)
             }
 
             if (keyboardOpen) {
@@ -256,7 +282,7 @@ fun ControlScreen(conn: PcConnection, s: AppSettings) {
 
     if (showSettings) {
         ModalBottomSheet(onDismissRequest = { showSettings = false }) {
-            SettingsContent(s)
+            SettingsContent(s, conn)
         }
     }
 }
@@ -264,7 +290,7 @@ fun ControlScreen(conn: PcConnection, s: AppSettings) {
 // ------------------------------------------------------------------ ajustes
 
 @Composable
-private fun SettingsContent(s: AppSettings) {
+private fun SettingsContent(s: AppSettings, conn: PcConnection) {
     Column(
         Modifier
             .verticalScroll(rememberScrollState())
@@ -295,12 +321,22 @@ private fun SettingsContent(s: AppSettings) {
         }
 
         Section("3. Giroscopio")
-        SettingSlider("Sensibilidad", s.gyroSens, 0.3f..3f) { s.gyroSens = it }
         SettingSwitch(
-            "Invertir arriba/abajo",
-            "Funciona en cualquier posición: plano, inclinado o vertical",
-            s.gyroInvertY,
-        ) { s.gyroInvertY = it }
+            "Activar giroscopio",
+            "Agrega el modo Giroscopio junto al Touchpad: mueve el puntero girando el teléfono",
+            s.gyroEnabled,
+        ) {
+            s.gyroEnabled = it
+            if (!it) s.mode = "touch"
+        }
+        if (s.gyroEnabled) {
+            SettingSlider("Sensibilidad", s.gyroSens, 0.3f..3f) { s.gyroSens = it }
+            SettingSwitch(
+                "Invertir arriba/abajo",
+                "Funciona en cualquier posición: plano, inclinado o vertical",
+                s.gyroInvertY,
+            ) { s.gyroInvertY = it }
+        }
 
         Section("4. Sonido y vibración")
         SettingSwitch("Sonido al hacer clic", null, s.clickSound) { s.clickSound = it }
@@ -309,8 +345,17 @@ private fun SettingsContent(s: AppSettings) {
         }
         SettingSwitch("Vibración", null, s.haptics) { s.haptics = it }
 
-        Section("5. Volumen del PC")
+        Section("5. Volumen y multimedia del PC")
         SettingSwitch("Mostrar botones de volumen", "Barra debajo de los botones del mouse", s.showVolume) { s.showVolume = it }
+        if (conn.audioOuts.size > 1) {
+            Text("Salida de audio que controlan los botones", Modifier.padding(top = 6.dp))
+            AudioOutPicker(conn, s, Modifier.fillMaxWidth().padding(vertical = 6.dp))
+        }
+        SettingSwitch(
+            "Controles de música y video",
+            "Cuando algo suena en el PC: pausar, ±10 segundos, anterior y siguiente",
+            s.showMedia,
+        ) { s.showMedia = it }
         SettingSwitch(
             "Usar los botones de volumen del teléfono",
             "Mientras estás conectado, suben y bajan el volumen del PC",
@@ -476,8 +521,9 @@ private fun MouseGlyph(button: String, color: Color) {
 
 /** Barra para controlar el volumen del PC. Mantener apretado repite. */
 @Composable
-private fun VolumeBar(conn: PcConnection, fb: Feedback) {
+private fun VolumeBar(conn: PcConnection, s: AppSettings, fb: Feedback) {
     val cs = MaterialTheme.colorScheme
+    val out = conn.selectedOut(s.audioDevice)
     Row(
         Modifier
             .fillMaxWidth()
@@ -487,17 +533,136 @@ private fun VolumeBar(conn: PcConnection, fb: Feedback) {
             .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RoundActionButton(Icons.AutoMirrored.Filled.VolumeOff, "Silenciar", fb, repeat = false) { conn.key("mute") }
+        RoundActionButton(
+            Icons.AutoMirrored.Filled.VolumeOff, "Silenciar", fb, repeat = false, primary = out?.muted == true,
+        ) { conn.volumeStep(s.audioDevice, "mute") }
         Spacer(Modifier.width(6.dp))
-        RoundActionButton(Icons.AutoMirrored.Filled.VolumeDown, "Bajar volumen", fb) { conn.key("voldown") }
-        Text(
-            "Volumen del PC",
-            Modifier.weight(1f),
-            color = cs.onSurfaceVariant,
-            style = MaterialTheme.typography.labelLarge,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
-        RoundActionButton(Icons.AutoMirrored.Filled.VolumeUp, "Subir volumen", fb, primary = true) { conn.key("volup") }
+        RoundActionButton(Icons.AutoMirrored.Filled.VolumeDown, "Bajar volumen", fb) { conn.volumeStep(s.audioDevice, "down") }
+        if (out == null) {
+            // PC con una versión anterior: no sabemos el nivel, solo mandamos las teclas.
+            Text(
+                "Volumen del PC",
+                Modifier.weight(1f),
+                color = cs.onSurfaceVariant,
+                style = MaterialTheme.typography.labelLarge,
+                textAlign = TextAlign.Center,
+            )
+        } else {
+            AudioOutPicker(conn, s, Modifier.weight(1f).padding(horizontal = 4.dp), compact = true)
+        }
+        RoundActionButton(Icons.AutoMirrored.Filled.VolumeUp, "Subir volumen", fb, primary = true) { conn.volumeStep(s.audioDevice, "up") }
+    }
+}
+
+/** Muestra la salida de audio y su volumen; si hay varias, al tocar deja elegir otra. */
+@Composable
+private fun AudioOutPicker(conn: PcConnection, s: AppSettings, modifier: Modifier, compact: Boolean = false) {
+    val cs = MaterialTheme.colorScheme
+    val outs = conn.audioOuts
+    val out = conn.selectedOut(s.audioDevice) ?: return
+    val many = outs.size > 1
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .then(if (compact) Modifier else Modifier.background(cs.surfaceContainerHighest))
+                .clickable(enabled = many) { open = true }
+                .padding(horizontal = 8.dp, vertical = if (compact) 2.dp else 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Column(
+                Modifier.weight(1f, fill = !compact),
+                horizontalAlignment = if (compact) Alignment.CenterHorizontally else Alignment.Start,
+            ) {
+                Text(
+                    if (out.muted) "Silenciado" else "${out.volume}%",
+                    fontWeight = FontWeight.Bold,
+                    style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyLarge,
+                    color = if (out.muted) cs.error else cs.onSurface,
+                )
+                Text(
+                    out.name,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = cs.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (many) Icon(Icons.Default.ArrowDropDown, "Elegir salida de audio", tint = cs.onSurfaceVariant)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            outs.forEach { o ->
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(o.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                (if (o.muted) "Silenciado" else "${o.volume}%") +
+                                    (if (o.isDefault) " · predeterminada de Windows" else ""),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = cs.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    leadingIcon = {
+                        if (o.id == out.id) Icon(Icons.Default.Check, null, tint = cs.primary) else Spacer(Modifier.size(24.dp))
+                    },
+                    onClick = {
+                        s.audioDevice = o.id
+                        open = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** Controles de lo que suena en el PC (música, YouTube, Netflix…). */
+@Composable
+private fun MediaBar(m: MediaInfo, conn: PcConnection, fb: Feedback) {
+    val cs = MaterialTheme.colorScheme
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(Brush.horizontalGradient(listOf(cs.surfaceContainerHigh, cs.surfaceContainerHighest)))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Brush.linearGradient(listOf(cs.primary, Accent2))),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Default.MusicNote, null, Modifier.size(18.dp), tint = cs.onPrimary) }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(m.title.ifBlank { m.artist }, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                val sub = listOf(m.artist.takeIf { m.title.isNotBlank() }, m.app)
+                    .filter { !it.isNullOrBlank() }
+                    .joinToString(" · ")
+                Text(sub, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            RoundActionButton(Icons.Default.SkipPrevious, "Anterior", fb, repeat = false, enabled = m.canPrev) { conn.mediaControl("prev") }
+            RoundActionButton(Icons.Default.Replay10, "Retroceder 10 segundos", fb, repeat = false, enabled = m.canSeek) { conn.mediaControl("back") }
+            RoundActionButton(
+                if (m.playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                if (m.playing) "Pausar" else "Reproducir",
+                fb,
+                repeat = false,
+                primary = true,
+                size = 52,
+            ) { conn.mediaControl("play") }
+            RoundActionButton(Icons.Default.Forward10, "Adelantar 10 segundos", fb, repeat = false, enabled = m.canSeek) { conn.mediaControl("fwd") }
+            RoundActionButton(Icons.Default.SkipNext, "Siguiente", fb, repeat = false, enabled = m.canNext) { conn.mediaControl("next") }
+        }
     }
 }
 
@@ -508,6 +673,8 @@ private fun RoundActionButton(
     fb: Feedback,
     repeat: Boolean = true,
     primary: Boolean = false,
+    enabled: Boolean = true,
+    size: Int = 44,
     action: () -> Unit,
 ) {
     val view = LocalView.current
@@ -522,11 +689,12 @@ private fun RoundActionButton(
     }
     Box(
         Modifier
-            .size(44.dp)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .size(size.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (enabled) 1f else 0.35f }
             .clip(CircleShape)
             .background(bg)
-            .pointerInput(repeat) {
+            .pointerInput(repeat, enabled) {
+                if (!enabled) return@pointerInput
                 coroutineScope {
                     awaitEachGesture {
                         awaitFirstDown()

@@ -22,8 +22,12 @@ from tkinter import messagebox, ttk
 import pystray
 from PIL import Image, ImageDraw
 
+# El Python embebido (._pth) no agrega la carpeta del programa a sys.path.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from media_audio import MediaAudio  # noqa: E402
+
 APP = "MousePC"
-PROTOCOL_VERSION = 1
+PROTOCOL_VERSION = 2  # 2: volumen por dispositivo y música/video
 CONFIG_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), APP)
 CONFIG_PATH = os.path.join(CONFIG_DIR, "config.json")
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -283,6 +287,7 @@ def blocked_foreground():
 
 
 INPUT_TYPES = {"m", "c", "d", "u", "s", "txt", "key"}
+MEDIA_TYPES = {"vol", "media"}
 WARN_EVERY = 15.0  # s entre avisos repetidos
 
 
@@ -302,6 +307,9 @@ class MouseServer:
         self.ax = self.ay = 0.0  # restos fraccionarios del movimiento
         self.wy = self.wx = 0.0  # restos fraccionarios del scroll
         self.held = set()  # botones apretados (para soltarlos si se cae la conexión)
+        # Volumen por dispositivo y música/video: el estado se manda a los teléfonos ("st").
+        self.media = MediaAudio(self._send_state)
+        self.media.start()
 
     # -- ciclo de vida --
     def start(self):
@@ -335,6 +343,7 @@ class MouseServer:
         self.thread = None
         self._release_all()
         self.clients.clear()
+        self.media.wanted = False
 
     def restart(self):
         self.stop()
@@ -343,7 +352,7 @@ class MouseServer:
     def kick_all(self):
         self._release_all()
         self.clients.clear()
-        self.on_change()
+        self._clients_changed()
 
     # -- red --
     def _reply(self, addr, msg):
@@ -372,6 +381,17 @@ class MouseServer:
                 continue
             self._expire_clients()
 
+    def _send_state(self, state):
+        if not self.sock or not self.cfg["enabled"]:
+            return
+        msg = dict(state, t="st")
+        for addr in list(self.clients):
+            self._reply(addr, msg)
+
+    def _clients_changed(self):
+        self.media.wanted = bool(self.clients)
+        self.on_change()
+
     def _expire_clients(self):
         now = time.monotonic()
         gone = [a for a, c in self.clients.items() if now - c["last"] > CLIENT_TIMEOUT]
@@ -380,7 +400,7 @@ class MouseServer:
         if gone:
             if not self.clients:
                 self._release_all()
-            self.on_change()
+            self._clients_changed()
 
     def _check_foreground(self):
         """Si hay una ventana de administrador al frente, avisa al teléfono y en la bandeja."""
@@ -427,7 +447,9 @@ class MouseServer:
             self.bad_pin.pop(ip, None)
             self.clients[addr] = {"name": str(msg.get("name", ip))[:40], "last": time.monotonic()}
             self._reply(addr, {"t": "ok" if enabled else "off", "name": socket.gethostname()})
-            self.on_change()
+            if self.media.state and enabled:
+                self._reply(addr, dict(self.media.state, t="st"))
+            self._clients_changed()
             return
 
         client = self.clients.get(addr)
@@ -443,12 +465,15 @@ class MouseServer:
             del self.clients[addr]
             if not self.clients:
                 self._release_all()
-            self.on_change()
+            self._clients_changed()
             return
         if not enabled:
             return
         if t in INPUT_TYPES:
             self._check_foreground()
+        if t in MEDIA_TYPES:
+            self.media.command(msg)
+            return
 
         if t == "m":
             speed = float(self.cfg["speed"])
