@@ -1,6 +1,6 @@
 # Servidor de MousePC en Rust
 
-El servidor nuevo, en Rust, que reemplaza a `servidor_pc/` (Python). Habla el mismo protocolo (v2), así que la app de Android no cambia.
+El programa del PC, en Rust (reemplazó a la versión Python desde la 1.5.0). Habla el protocolo v2 con la app de Android.
 
 ```
 servidor/
@@ -9,8 +9,24 @@ servidor/
   app/    el programa `mousepc.exe`
     src/windows/   SendInput, Core Audio, controles multimedia de Windows,
                    icono de bandeja y ventana de configuración (Win32 nativo),
-                   inicio con Windows (registro / tarea programada / tarea MSIX)
+                   inicio con Windows (registro / tarea programada / tarea MSIX),
+                   instalador integrado (install.rs)
+  pruebas/         prueba de punta a punta del instalador (solo en el CI)
 ```
+
+## Instalador integrado
+
+El mismo `MousePC-Windows.exe` que se descarga se instala solo. Abierto desde fuera de su carpeta, ofrece **Instalar** (o **Actualizar** si hay otra versión) o **Abrir sin instalar**.
+
+- Se instala en `%LOCALAPPDATA%\Programs\MousePC\MousePC.exe`, con accesos en Inicio y escritorio.
+- Queda registrado en *Configuración → Aplicaciones*.
+- No pide permisos de administrador.
+
+| Comando | Qué hace |
+|---|---|
+| `MousePC-Windows.exe --install [--autostart]` | instala sin preguntar |
+| `MousePC.exe --uninstall [--quiet] [--purge]` | desinstala (`--purge` borra también la configuración) |
+| `--portable` | abre sin ofrecer instalar |
 
 Linux, cuando toque, agrega `app/src/linux/` (uinput, PipeWire, MPRIS, AppIndicator) e implementa los mismos `Input` y `MediaSource` de `core/src/platform.rs`.
 

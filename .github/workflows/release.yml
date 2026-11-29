@@ -1,5 +1,5 @@
 # Al subir una etiqueta vX.Y.Z (por ejemplo: git tag v1.0.1 && git push origin v1.0.1)
-# compila la app de Android y el paquete de Windows y los publica como una Release.
+# compila la app de Android y el programa de Windows y los publica como una Release.
 name: Publicar versión
 
 on:
@@ -40,20 +40,30 @@ jobs:
           path: MousePC.apk
 
   windows:
-    name: Servidor Windows
+    name: Programa Windows
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: servidor
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.12.10"
-      - name: Empaquetar
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Pruebas
+        run: cargo test --workspace
+      - name: Compilar
         shell: pwsh
-        run: ./servidor_pc/empaquetar.ps1 -Version ($env:GITHUB_REF_NAME -replace '^v','') -Python python -Out dist
+        run: |
+          $env:MOUSEPC_VERSION = $env:GITHUB_REF_NAME -replace '^v',''
+          cargo build --release
+          Copy-Item target/release/mousepc.exe "$env:GITHUB_WORKSPACE/MousePC-Windows.exe"
+      - name: Probar el instalador
+        shell: pwsh
+        run: ./pruebas/instalador.ps1 -Exe "$env:GITHUB_WORKSPACE/MousePC-Windows.exe"
       - uses: actions/upload-artifact@v5
         with:
           name: windows
-          path: dist/MousePC-Servidor-Windows.zip
+          path: MousePC-Windows.exe
 
   release:
     name: Publicar
@@ -70,9 +80,9 @@ jobs:
           cat > notes.md <<'EOF'
           **Descargas**
           - `MousePC.apk`: app para Android 8 o superior.
-          - `MousePC-Servidor-Windows.zip`: programa para Windows 10/11. Extráelo y abre `Instalar MousePC.cmd`.
+          - `MousePC-Windows.exe`: programa para Windows 10/11. Ábrelo y elige *Instalar*.
 
           Guía de instalación: https://danielw121.github.io/mousepc/
           EOF
-          gh release create "$GITHUB_REF_NAME" MousePC.apk MousePC-Servidor-Windows.zip \
+          gh release create "$GITHUB_REF_NAME" MousePC.apk MousePC-Windows.exe \
             --repo "$GITHUB_REPOSITORY" --title "MousePC ${GITHUB_REF_NAME#v}" --notes-file notes.md

@@ -9,12 +9,13 @@ y como **control remoto con joystick** para tu televisor.
 | | |
 |---|---|
 | 📱 **App Android** | [MousePC.apk](https://github.com/Danielw121/mousepc/releases/latest/download/MousePC.apk) (Android 8+) |
-| 💻 **Programa Windows** | [MousePC-Servidor-Windows.zip](https://github.com/Danielw121/mousepc/releases/latest/download/MousePC-Servidor-Windows.zip) (Windows 10/11, no necesita Python) |
+| 💻 **Programa Windows** | [MousePC-Windows.exe](https://github.com/Danielw121/mousepc/releases/latest/download/MousePC-Windows.exe) (Windows 10/11, menos de 1 MB) |
 
 ## Cómo se usa
 
-1. En el PC: extrae el ZIP y abre **`Instalar MousePC.cmd`**. El asistente lo instala para tu usuario (sin administrador),
-   crea accesos directos y lo registra en *Configuración → Aplicaciones*. ¿No quieres instalar? Usa `MousePC portable.cmd`.
+1. En el PC: abre **`MousePC-Windows.exe`** y elige **Instalar**. Se instala para tu usuario (sin administrador),
+   crea accesos directos y lo registra en *Configuración → Aplicaciones*. ¿No quieres instalar? Elige *Abrir sin instalar*.
+   Para actualizar, abre el `.exe` de la versión nueva: cierra la anterior y la reemplaza conservando tu PIN.
 2. Aparece un icono de mouse junto al reloj. Con clic derecho ves el **PIN**, la IP, lo activas/desactivas, lo configuras o lo cierras.
 3. En el teléfono: instala `MousePC.apk`, conéctate a la misma WiFi, elige tu PC e ingresa el PIN.
 
@@ -59,34 +60,32 @@ La app recuerda cada PC y TV a los que te conectas. **Toca el nombre en la barra
 
 ```
 app_android/    App Android (Kotlin + Jetpack Compose)
-servidor_pc/    Programa de Windows (Python): icono de bandeja, servidor UDP e instalador
-  mousepc_server.py   servidor + icono en la bandeja + ventana de configuración
-  instalador.py       asistente de instalación / desinstalación
-  empaquetar.ps1      arma el ZIP portable con Python embebido
+servidor/       Programa del PC (Rust)
+  core/             lo común: servidor UDP, PIN, protocolo, configuración, volumen y música
+  app/src/windows/  Windows: mouse/teclado, audio, bandeja, configuración e instalador integrado
+  pruebas/          prueba del instalador (la corre el CI)
 docs/           Página web (GitHub Pages)
 .github/        Workflow que compila y publica cada versión
 ```
 
 ## Desarrollo
 
-**Servidor** (Python 3.12):
+**Programa del PC** (Rust y Visual Studio Build Tools con C++); más detalles en [servidor/README.md](servidor/README.md):
 
 ```powershell
-py -3 -m pip install -r servidor_pc\requirements.txt
-py -3 servidor_pc\mousepc_server.py
+cd servidor
+cargo test --workspace
+cargo build --release      # -> target\release\mousepc.exe
 ```
+
+Instalación sin preguntas (por ejemplo en varios PCs): `MousePC-Windows.exe --install --autostart`;
+desinstalar: `MousePC.exe --uninstall --quiet`.
 
 **App** (JDK 17+ y Android SDK, o ábrela en Android Studio):
 
 ```powershell
 cd app_android
 .\gradlew.bat assembleRelease
-```
-
-**Paquete de Windows:**
-
-```powershell
-.\servidor_pc\empaquetar.ps1 -Version 1.0.0 -Python "py -3.12"
 ```
 
 ### Publicar una versión
@@ -96,7 +95,7 @@ git tag v1.0.1
 git push origin v1.0.1
 ```
 
-GitHub Actions compila el APK firmado y el ZIP de Windows y crea la Release. La página de descargas siempre apunta a la última.
+GitHub Actions compila el APK firmado y `MousePC-Windows.exe` (probando antes el instalador) y crea la Release. La página de descargas siempre apunta a la última.
 La firma del APK usa los secrets `MOUSEPC_KEYSTORE_BASE64` y `MOUSEPC_KEYSTORE_PASSWORD`.
 
 ## Protocolo

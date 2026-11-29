@@ -126,9 +126,9 @@
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.38.38 0 00-.14-.52.38.38 0 00-.52.14l-1.86 3.22A11.4 11.4 0 0012 8.1c-1.77 0-3.43.39-4.92 1.04L5.22 5.92a.38.38 0 00-.52-.14.38.38 0 00-.14.52L6.4 9.48C3.22 11.2 1.06 14.4.75 18.15h22.5c-.31-3.75-2.47-6.95-5.65-8.67zM7 15.25a1.12 1.12 0 110-2.25 1.12 1.12 0 010 2.25zm10 0a1.12 1.12 0 110-2.25 1.12 1.12 0 010 2.25z"/></svg>
           <span><strong>App para Android</strong><small>MousePC.apk</small></span>
         </a>
-        <a class="dl" id="dl-zip" href="https://github.com/Danielw121/mousepc/releases/latest/download/MousePC-Servidor-Windows.zip">
+        <a class="dl" id="dl-exe" href="https://github.com/Danielw121/mousepc/releases/latest/download/MousePC-Windows.exe">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.1L10.4 4v7.1H3V5.1zm0 13.8l7.4 1.1v-7.1H3v6zM11.3 3.9L21 2.5v8.6h-9.7V3.9zm0 16.2l9.7 1.4v-8.6h-9.7v7.2z"/></svg>
-          <span><strong>Programa para Windows</strong><small>Con asistente de instalación</small></span>
+          <span><strong>Programa para Windows</strong><small>MousePC-Windows.exe</small></span>
         </a>
       </div>
       <p class="version" id="version">Gratis y de código abierto · Android 8 o superior · Windows 10/11</p>
@@ -148,7 +148,7 @@
     <div class="steps">
       <div class="card">
         <h3>Instala el programa en el PC</h3>
-        <p>Descarga el ZIP, extráelo (clic derecho → <i>Extraer todo</i>) y abre <code>Instalar MousePC.cmd</code>. Aparecerá un icono de mouse junto al reloj.</p>
+        <p>Abre <code>MousePC-Windows.exe</code> y elige <b>Instalar</b>. Si Windows pregunta por el firewall, pulsa <b>Permitir</b>. Aparecerá un icono de mouse junto al reloj.</p>
       </div>
       <div class="card">
         <h3>Instala la app en el teléfono</h3>
@@ -219,7 +219,8 @@
     </details>
     <details>
       <summary>Windows dice "Windows protegió tu PC"</summary>
-      <p>Pasa con programas nuevos que aún no son conocidos. Pulsa <b>Más información</b> y luego <b>Ejecutar de todas formas</b>. El programa usa el Python oficial de python.org y su código está publicado en GitHub.</p>
+      <p>Pasa con programas nuevos que aún no son conocidos. Pulsa <b>Más información</b> y luego <b>Ejecutar de todas formas</b>. Su código está publicado en GitHub.</p>
+      <p>Si en cambio dice que <b>Smart App Control</b> lo bloqueó, Windows no deja abrir programas que no estén firmados. Pronto estará en la Microsoft Store, que no tiene ese problema.</p>
     </details>
     <details>
       <summary>La app no encuentra mi PC</summary>
@@ -260,9 +261,9 @@
     .then(rel => {
       const mb = b => (b / 1048576).toFixed(1).replace('.', ',') + ' MB';
       const size = name => (rel.assets.find(a => a.name === name) || {}).size;
-      const apk = size('MousePC.apk'), zip = size('MousePC-Servidor-Windows.zip');
+      const apk = size('MousePC.apk'), exe = size('MousePC-Windows.exe');
       if (apk) document.querySelector('#dl-apk small').textContent = 'MousePC.apk · ' + mb(apk);
-      if (zip) document.querySelector('#dl-zip small').textContent = 'Instalador · ' + mb(zip);
+      if (exe) document.querySelector('#dl-exe small').textContent = 'MousePC-Windows.exe · ' + mb(exe);
       const date = new Date(rel.published_at).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
       const v = document.getElementById('version');
       v.textContent = '';
