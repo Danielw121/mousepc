@@ -1,0 +1,11 @@
+[package]
+name = "mousepc-core"
+description = "Parte común del servidor de MousePC (red, protocolo, configuración)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+getrandom = "0.3"

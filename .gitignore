@@ -19,3 +19,6 @@ app_android/.idea/
 # Claves de firma: nunca al repo
 *.jks
 *.keystore
+
+# Rust
+servidor/target/

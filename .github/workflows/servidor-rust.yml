@@ -1,0 +1,38 @@
+# Compila y prueba el servidor nuevo en Rust (servidor/) en cada cambio.
+# Todavía no se publica en las Releases: la versión Python sigue siendo la oficial
+# hasta que la de Rust llegue a la Microsoft Store.
+name: Servidor Rust
+
+on:
+  push:
+    branches: [main]
+    paths: ["servidor/**", ".github/workflows/servidor-rust.yml"]
+  pull_request:
+    paths: ["servidor/**", ".github/workflows/servidor-rust.yml"]
+  workflow_dispatch:
+
+jobs:
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: servidor
+    steps:
+      - uses: actions/checkout@v5
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            servidor/target
+          key: rust-${{ runner.os }}-${{ hashFiles('servidor/Cargo.lock') }}
+      - name: Pruebas
+        run: cargo test --workspace
+      - name: Compilar
+        run: cargo build --release
+      - uses: actions/upload-artifact@v5
+        with:
+          name: MousePC-rust
+          path: servidor/target/release/mousepc.exe
