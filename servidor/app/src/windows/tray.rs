@@ -18,6 +18,8 @@ pub const WM_SERVER_CHANGED: u32 = WM_APP + 2;
 pub const WM_SERVER_BLOCKED: u32 = WM_APP + 3;
 /// Otra copia de MousePC pide abrir la configuración.
 pub const WM_SHOW_SETTINGS: u32 = WM_APP + 4;
+/// El instalador pide cerrar MousePC para reemplazarlo.
+pub const WM_QUIT_APP: u32 = WM_APP + 5;
 
 /// Si MousePC ya está corriendo, le pide que abra su ventana. `true` si lo encontró.
 pub fn show_running_settings() -> bool {
@@ -221,6 +223,10 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
                 }
                 return LRESULT(0);
             }
+            WM_QUIT_APP => {
+                app.quit();
+                return LRESULT(0);
+            }
             WM_SHOW_SETTINGS => {
                 settings::open(&app);
                 return LRESULT(0);
@@ -278,6 +284,11 @@ pub fn run() {
             return;
         };
 
+        // Que una copia sin permisos de administrador pueda pedirle cosas a una con permisos.
+        for m in [WM_SHOW_SETTINGS, WM_QUIT_APP] {
+            let _ = ChangeWindowMessageFilterEx(hwnd, m, MSGFLT_ALLOW, None);
+        }
+
         // El servidor avisa desde otros hilos: se pasa a esta ventana con mensajes.
         let h = hwnd.0 as isize;
         let blocked = Arc::new(Mutex::new(None));
@@ -316,6 +327,9 @@ pub fn run() {
         }
         app.refresh();
         drop(app);
+        if std::env::args().any(|a| a == "--installed") {
+            super::install::welcome();
+        }
 
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {

@@ -1,6 +1,5 @@
-# Compila y prueba el servidor nuevo en Rust (servidor/) en cada cambio.
-# Todavía no se publica en las Releases: la versión Python sigue siendo la oficial
-# hasta que la de Rust llegue a la Microsoft Store.
+# Compila y prueba el servidor de Windows (servidor/) en cada cambio, incluido el
+# instalador integrado (instala, actualiza y desinstala en la máquina desechable del CI).
 name: Servidor Rust
 
 on:
@@ -32,6 +31,9 @@ jobs:
         run: cargo test --workspace
       - name: Compilar
         run: cargo build --release
+      - name: Probar el instalador
+        shell: pwsh
+        run: ./pruebas/instalador.ps1 -Exe target/release/mousepc.exe
       - uses: actions/upload-artifact@v5
         with:
           name: MousePC-rust

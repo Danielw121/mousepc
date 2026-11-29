@@ -19,10 +19,10 @@ fn windows() {
     // Icono y datos del .exe: necesitan rc.exe (Windows SDK), que hay en el CI (MSVC).
     #[cfg(target_env = "msvc")]
     {
-        println!("cargo:rerun-if-changed=../../servidor_pc/mousepc.ico");
+        println!("cargo:rerun-if-changed=mousepc.ico");
         let version = std::env::var("MOUSEPC_VERSION").unwrap_or_else(|_| std::env::var("CARGO_PKG_VERSION").unwrap());
         let mut res = winresource::WindowsResource::new();
-        res.set_icon("../../servidor_pc/mousepc.ico")
+        res.set_icon("mousepc.ico")
             .set("ProductName", "MousePC")
             .set("FileDescription", "MousePC")
             .set("ProductVersion", &version)

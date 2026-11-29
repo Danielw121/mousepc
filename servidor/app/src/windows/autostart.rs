@@ -42,6 +42,21 @@ fn launch_command() -> String {
     format!("\"{}\"", exe())
 }
 
+/// Valor `Run` del registro apuntando a `exe` (para el instalador).
+pub fn set_run_entry(exe: &std::path::Path) -> Result<(), String> {
+    let (k, _) = RegKey::predef(HKEY_CURRENT_USER)
+        .create_subkey_with_flags(RUN_KEY, KEY_SET_VALUE)
+        .map_err(|e| e.to_string())?;
+    k.set_value(VALUE, &format!("\"{}\"", exe.display())).map_err(|e| e.to_string())
+}
+
+/// Quita el inicio con Windows (registro y, si se puede, la tarea de administrador).
+/// `false` si la tarea de administrador quedó porque hacen falta permisos.
+pub fn remove_all() -> bool {
+    let _ = set_run_key(false);
+    !admin_task_exists() || schtasks(&["/Delete", "/TN", TASK_NAME, "/F"]).is_ok_and(|o| o.status.success())
+}
+
 // ---- paquete MSIX ----
 
 /// Las llamadas WinRT se hacen en un hilo aparte (COM multihilo) para no trabar la ventana.

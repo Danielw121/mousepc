@@ -6,6 +6,7 @@ mod audio;
 mod autostart;
 mod icon;
 mod input;
+mod install;
 mod settings;
 mod tray;
 
@@ -21,7 +22,7 @@ use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MESSAGEBOX_STYLE, MB_
 pub const APP: &str = mousepc_core::APP;
 
 /// Modo de pruebas: con `MOUSEPC_CONFIG_DIR` puede correr al lado del MousePC normal.
-fn dev_mode() -> bool {
+pub(crate) fn dev_mode() -> bool {
     std::env::var_os("MOUSEPC_CONFIG_DIR").is_some()
 }
 
@@ -69,6 +70,20 @@ pub fn main() {
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+    }
+    if std::env::args().any(|a| a == "--uninstall") {
+        install::uninstall();
+        return;
+    }
+    if std::env::args().any(|a| a == "--install") {
+        std::process::exit(install::install_silent());
+    }
+    // Abierto desde Descargas u otra carpeta: ofrece instalarlo o actualizarlo.
+    if install::offer() {
+        return;
+    }
     let replace = std::env::args().any(|a| a == "--replace");
     if !single_instance(if replace { Duration::from_secs(10) } else { Duration::ZERO }) {
         // Ya está abierto (p. ej. desde el menú Inicio): que muestre su configuración.
@@ -81,9 +96,6 @@ pub fn main() {
             MB_ICONINFORMATION,
         );
         return;
-    }
-    unsafe {
-        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
     }
     tray::run();
 }
